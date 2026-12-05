@@ -4,16 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>SanTv - Perfect IPTV Player</title>
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
-<script>
-/* If current HLS.js is unavailable/unsupported, try the older compatibility build before app scripts run. */
-(function () {
-  var supported = false;
-  try { supported = !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported()); } catch (_) {}
-  if (!supported) document.write('<script src="https://cdn.jsdelivr.net/npm/hls.js@0.14.17/dist/hls.min.js"><\/script>');
-  window.__svHlsUnavailable = !supported;
-})();
-</script>
+    <!-- hls.js is now loaded lazily (ensureHls) so a slow CDN can never block the splash/first paint -->
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
         html, body { width: 100%; height: 100%; overflow: hidden; background-color: #f5f7fb; color: #18202b; }
@@ -1114,6 +1105,130 @@ button { touch-action: manipulation; }
     width: 100% !important; height: 100% !important; object-fit: contain !important; }
   #inlinePlayerBox #inlinePlayerOverlay { position: absolute !important; inset: 0 !important; }
 }
+</style>
+<style id="sv-plus-css">
+/* ===== SanTV Plus: layout fixes ===== */
+.inline-search, .channel-detail-search { display:flex !important; align-items:center !important; gap:8px !important; box-sizing:border-box; }
+.inline-search { flex:1 1 auto; min-width:0; min-height:44px; padding:0 12px !important; border:1px solid #dfe4ed; border-radius:14px; background:#fff; }
+.inline-search svg { flex:0 0 18px; width:18px; height:18px; fill:#8a93a3; }
+.inline-search input[type="search"], .channel-detail-search input, .channel-detail-search input[type="search"] {
+  flex:1 1 auto !important; width:100% !important; min-width:0 !important; min-height:0 !important; height:100% !important;
+  padding:0 !important; margin:0 !important; border:0 !important; border-radius:0 !important;
+  background:transparent !important; box-shadow:none !important; outline:0 !important; -webkit-appearance:none; appearance:none;
+}
+.inline-search:focus-within, .channel-detail-search:focus-within { border-color:#d95a6e !important; box-shadow:0 0 0 3px rgba(201,39,66,.14); }
+.channel-detail-search > span { flex:0 0 auto; font-size:18px !important; line-height:1 !important; }
+
+.bottom-nav { overflow:hidden; gap:2px !important; }
+.bottom-nav .nav-item { flex:1 1 0 !important; min-width:0 !important; padding:0 2px !important; height:52px !important; overflow:hidden; text-align:center; }
+.bottom-nav .nav-item.active { width:auto !important; flex:1.2 1 0 !important; }
+.bottom-nav .nav-item svg { flex:0 0 auto; width:20px !important; height:20px !important; margin:0 0 2px !important; }
+.bottom-nav .nav-item span { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px !important; line-height:1.15 !important; }
+
+/* ===== SanTV Plus: shared bits ===== */
+#svpBar { position:absolute; top:8px; right:8px; display:flex; gap:6px; z-index:6; }
+#svpBar button, .svp-fab { min-width:34px; height:34px; padding:0 9px; border:0; border-radius:17px; background:rgba(0,0,0,.55); color:#fff; font-size:15px; line-height:34px; cursor:pointer; backdrop-filter:blur(6px); }
+#svpBar button:hover { background:rgba(0,0,0,.75); }
+#svpBar .svp-badge { display:none; font-size:12px; font-weight:700; }
+#svpBar .svp-badge.on { display:inline-block; }
+#svpEpgNow { margin-top:2px; font-size:12px; color:#c92742; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#svpEpgNow:empty { display:none; }
+#svpSkipBtn { margin-left:8px; background:#fff; color:#a81c2f; padding:10px 18px; border-radius:24px; font-weight:bold; font-size:14px; border:0; cursor:pointer; display:none; }
+.svp-hdr-btn { height:40px; padding:0 14px; border-radius:20px; border:0; background:#1e1e1e; color:#fff; font-weight:700; font-size:13px; cursor:pointer; }
+
+#svpToasts { position:fixed; left:50%; bottom:92px; transform:translateX(-50%); z-index:200010; display:flex; flex-direction:column; gap:8px; align-items:center; width:min(92vw,420px); pointer-events:none; }
+.svp-toast { pointer-events:auto; display:flex; align-items:center; gap:10px; background:#1f2430; color:#fff; padding:10px 14px; border-radius:14px; font-size:14px; box-shadow:0 8px 26px rgba(0,0,0,.35); max-width:100%; }
+.svp-toast button { border:0; background:#ff3b5c; color:#fff; border-radius:10px; padding:6px 12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+#svpOffline { position:fixed; top:0; left:0; right:0; z-index:200020; display:none; align-items:center; justify-content:center; gap:12px; padding:8px 12px; background:#b42318; color:#fff; font-size:14px; font-weight:600; }
+#svpOffline.on { display:flex; }
+#svpOffline button { border:0; border-radius:10px; padding:4px 12px; font-weight:700; cursor:pointer; }
+#svpOsd { position:fixed; left:50%; top:22%; transform:translateX(-50%); z-index:200010; background:rgba(0,0,0,.72); color:#fff; padding:10px 18px; border-radius:14px; font-size:16px; font-weight:700; display:none; pointer-events:none; }
+#svpDim { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; z-index:200005; }
+
+/* ===== Tools sheet ===== */
+#svpSheet { position:fixed; inset:0; z-index:200000; display:none; align-items:flex-end; justify-content:center; background:rgba(10,14,22,.55); }
+#svpSheet.on { display:flex; }
+#svpSheet .svp-panel { width:min(100%,620px); max-height:88dvh; overflow:auto; background:#fff; color:#18202b; border-radius:22px 22px 0 0; padding:14px 16px 28px; -webkit-overflow-scrolling:touch; }
+@media (min-width:700px){ #svpSheet { align-items:center; } #svpSheet .svp-panel { border-radius:22px; } }
+.svp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.svp-head h3 { font-size:18px; }
+.svp-x { border:0; background:#eef1f6; width:34px; height:34px; border-radius:17px; font-size:16px; cursor:pointer; color:inherit; }
+#svpSheet details { border:1px solid #e3e8ef; border-radius:14px; margin:8px 0; background:#fafbfd; }
+#svpSheet summary { padding:12px 14px; font-weight:700; cursor:pointer; list-style:none; }
+#svpSheet summary::-webkit-details-marker { display:none; }
+#svpSheet details > div { padding:0 14px 14px; font-size:14px; }
+#svpSheet .svp-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+#svpSheet input[type=text], #svpSheet input[type=url], #svpSheet select { flex:1 1 160px; min-width:0; padding:10px 12px; border:1px solid #d8dee8; border-radius:10px; background:#fff; color:inherit; font-size:14px; }
+#svpSheet button.svp-b { border:1px solid #d8dee8; background:#fff; color:inherit; border-radius:10px; padding:9px 13px; font-size:13px; font-weight:600; cursor:pointer; }
+#svpSheet button.svp-b.pri { background:#c92742; border-color:#c92742; color:#fff; }
+#svpSheet button.svp-b.on { background:#fff0f2; border-color:#d95a6e; color:#c92742; }
+#svpSheet .svp-muted { color:#6b7585; font-size:12px; margin-top:4px; }
+#svpSheet input[type=range] { flex:1 1 180px; }
+.svp-prog { display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px dashed #e3e8ef; }
+.svp-prog:last-child { border-bottom:0; }
+.svp-prog .t { flex:0 0 52px; font-variant-numeric:tabular-nums; color:#667085; font-size:12px; }
+.svp-prog .n { flex:1; min-width:0; }
+.svp-prog .n b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.svp-prog.now .n b { color:#c92742; }
+
+/* ===== Dark theme ===== */
+html.svp-dark { filter:invert(.92) hue-rotate(180deg); background:#fff; }
+html.svp-dark video, html.svp-dark img, html.svp-dark #svpDim, html.svp-dark .card-image, html.svp-dark #player-screen, html.svp-dark .svp-noinv { filter:invert(1) hue-rotate(180deg); }
+
+/* ===== Multi-view ===== */
+#svpMV { position:fixed; inset:0; z-index:200002; background:#000; color:#fff; display:none; flex-direction:column; }
+#svpMV.on { display:flex; }
+#svpMV .mv-top { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; background:#111; flex:0 0 auto; }
+#svpMV .mv-hint { flex:1; font-size:11px; opacity:.6; text-align:center; }
+#svpMV .mv-top button { min-width:38px; height:34px; margin-left:6px; border:0; border-radius:10px; background:#2a2a2a; color:#fff; font-weight:700; cursor:pointer; }
+#svpMV .mv-top button.on { background:#ff3b5c; }
+#svpMV .mv-grid { flex:1; display:grid; gap:4px; min-height:0; padding:4px; }
+#svpMV .mv-grid[data-n="2"] { grid-template-columns:1fr 1fr; }
+@media (max-aspect-ratio:1/1) { #svpMV .mv-grid[data-n="2"] { grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
+#svpMV .mv-grid[data-n="4"] { grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
+#svpMV .mv-cell { position:relative; background:#0b0b0b; min-height:0; overflow:hidden; border:2px solid transparent; border-radius:8px; }
+#svpMV .mv-cell.aud { border-color:#ff3b5c; }
+#svpMV .mv-cell video { width:100%; height:100%; object-fit:contain; background:#000; display:block; }
+#svpMV .mv-bar { position:absolute; left:0; right:0; top:0; display:flex; gap:6px; align-items:center; padding:5px 6px; background:linear-gradient(rgba(0,0,0,.7),transparent); font-size:12px; }
+#svpMV .mv-bar span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#svpMV .mv-bar button { border:0; width:28px; height:28px; border-radius:14px; background:rgba(0,0,0,.6); color:#fff; cursor:pointer; }
+#svpMV .mv-msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:12px; font-size:13px; opacity:.75; pointer-events:none; }
+#svpMV .mv-msg:empty { display:none; }
+#svpMV .mv-pick { position:absolute; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; padding:14px; }
+#svpMV .mv-pick.on { display:flex; }
+#svpMV .mv-pbox { width:min(100%,460px); max-height:100%; display:flex; flex-direction:column; gap:8px; background:#1a1a1a; border-radius:16px; padding:12px; }
+#svpMV .mv-pbox input { padding:11px 12px; border-radius:10px; border:0; background:#2a2a2a; color:#fff; font-size:15px; outline:0; }
+#svpMV #svpMVList { overflow:auto; flex:1; min-height:120px; }
+#svpMV .mv-item { padding:11px 10px; border-bottom:1px solid #2a2a2a; cursor:pointer; font-size:14px; }
+#svpMV .mv-item:hover { background:#2a2a2a; }
+#svpMV .mv-pc { border:0; border-radius:10px; padding:10px; background:#333; color:#fff; font-weight:700; cursor:pointer; }
+html.svp-dark #svpMV { filter:invert(1) hue-rotate(180deg); }
+
+/* ===== Voice panel ===== */
+#svpVoice { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); width:min(94vw,460px); z-index:200003; display:none; flex-direction:column; gap:8px; background:#1b1f2a; color:#fff; padding:12px; border-radius:18px; box-shadow:0 12px 36px rgba(0,0,0,.45); }
+#svpVoice.on { display:flex; }
+#svpVoice .vp-row { display:flex; align-items:center; gap:8px; }
+#svpVoice .vp-row b { flex:1; }
+#svpVoice select, #svpVoice input[type=text] { flex:1; min-width:0; padding:9px 10px; border-radius:10px; border:0; background:#2c3242; color:#fff; font-size:14px; outline:0; }
+#svpVoice select { flex:0 0 auto; }
+#svpVoice .vp-status { font-size:14px; min-height:20px; }
+#svpVoice .vp-chips { display:flex; flex-wrap:wrap; gap:6px; }
+#svpVoice .vp-chips:empty { display:none; }
+#svpVoice .vp-chips button { border:0; border-radius:14px; padding:6px 12px; background:#2c3242; color:#fff; cursor:pointer; font-size:13px; }
+#svpVoice .vp-mic { width:46px; height:46px; border-radius:23px; border:0; background:#c92742; color:#fff; font-size:20px; cursor:pointer; flex:0 0 auto; }
+#svpVoice .vp-mic.on { animation:svpPulse 1s infinite; }
+@keyframes svpPulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,59,92,.6); } 50% { box-shadow:0 0 0 10px rgba(255,59,92,0); } }
+#svpVoice .vp-go, #svpVoice .vp-x { border:0; border-radius:10px; padding:9px 14px; background:#3a4256; color:#fff; font-weight:700; cursor:pointer; }
+#svpVoice .vp-chk { font-size:12px; opacity:.8; }
+html.svp-dark #svpVoice { filter:invert(1) hue-rotate(180deg); }
+
+/* ===== Logo visibility ===== */
+.svp-nc img { filter: drop-shadow(0 0 1px rgba(20,26,40,.5)); } /* logo host blocks pixel reading: thin outline only */
+.svp-lt { background: linear-gradient(145deg,#2f3547,#1c2030) !important; border-color:#2a3042 !important; }
+.svp-lt img { filter: none !important; }
+html.svp-dark .svp-nc img { filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 1px rgba(20,26,40,.5)); }
+html.svp-dark .svp-lt img { filter: invert(1) hue-rotate(180deg) !important; }
+
 </style>
 </head>
 <body>
@@ -5894,6 +6009,1201 @@ function withMine(list){
  $('svCatalogResults').addEventListener('change',e=>{const x=e.target.closest('input[data-select]');if(!x)return;const c=records[+x.dataset.select];if(!c)return;if(x.checked)selected.add(c.url);else selected.delete(c.url);});
  $('svCatalogAddSelected').onclick=()=>{const picked=records.filter(c=>selected.has(c.url));if(!picked.length){status('Pehle channel ke saamne Add select karein.');return;}if(picked.length>100){status('Ek baar mein maximum 100 channels add kar sakte hain.');return;}if(typeof window.svCatalogImport!=='function'){status('Channel importer not ready. Reload SanTV and try again.');return;}window.svCatalogImport(picked);status(picked.length+' channels SanTV mein add kar diye. My Channels / Live TV mein check karein.');selected.clear();render(true);};
 })();
+</script>
+<script id="sv-plus-js">
+/* SanTV Plus: add-on module (import, guide, sleep timer, audio/subs, volume, cast, theme, backup, reminders, offline, broken-channel report) */
+(function () {
+  'use strict';
+  if (window.__svPlus) return;
+  window.__svPlus = true;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const jget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const sget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const sset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const video = () => $('inlineVideo');
+  const getChannels = () => (typeof channels !== 'undefined' && Array.isArray(channels)) ? channels : [];
+  const curName = () => ($('inlineChannelName') && $('inlineChannelName').textContent || '').trim();
+  const curUrl = () => { try { return String(currentStreamUrl || ''); } catch (e) { return ''; } };
+  const hlsObj = () => { try { return (typeof hls !== 'undefined' && hls) ? hls : null; } catch (e) { return null; } };
+  const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  /* ---------- toast ---------- */
+  const toastBox = document.createElement('div');
+  toastBox.id = 'svpToasts';
+  document.body.appendChild(toastBox);
+  function toast(msg, action, ms) {
+    const el = document.createElement('div');
+    el.className = 'svp-toast';
+    const sp = document.createElement('span');
+    sp.textContent = msg;
+    el.appendChild(sp);
+    if (action) {
+      const b = document.createElement('button');
+      b.textContent = action.label;
+      b.onclick = () => { try { action.fn(); } catch (e) {} el.remove(); };
+      el.appendChild(b);
+    }
+    toastBox.appendChild(el);
+    setTimeout(() => el.remove(), ms || 4500);
+  }
+
+  /* ---------- 1. Empty state / offline-aware ---------- */
+  const SRC = {
+    india: ['India', 'https://iptv-org.github.io/iptv/countries/in.m3u'],
+    hindi: ['Hindi', 'https://iptv-org.github.io/iptv/languages/hin.m3u'],
+    news: ['News', 'https://iptv-org.github.io/iptv/categories/news.m3u'],
+    sports: ['Sports', 'https://iptv-org.github.io/iptv/categories/sports.m3u'],
+    movies: ['Movies', 'https://iptv-org.github.io/iptv/categories/movies.m3u'],
+    kids: ['Kids', 'https://iptv-org.github.io/iptv/categories/kids.m3u'],
+    music: ['Music', 'https://iptv-org.github.io/iptv/categories/music.m3u']
+  };
+  const _empty = window.emptyStateHtml;
+  if (typeof _empty === 'function') {
+    window.emptyStateHtml = function () {
+      const html = _empty.apply(this, arguments);
+      if (html.indexOf('No channels yet') < 0) return html;
+      if (!navigator.onLine) {
+        return '<div class="empty-state"><h3>📡 Internet nahi hai</h3><p>Connection wapas aate hi channels load ho jayenge.</p><button type="button" data-svp="retry-load">Try again</button></div>';
+      }
+      return '<div class="empty-state"><h3>No channels yet</h3><p>Ek free playlist se shuru karein, ya apna M3U link / file add karein.</p>' +
+        '<button type="button" data-svp="import-india">🇮🇳 India channels</button> ' +
+        '<button type="button" data-svp="import-news">📰 News</button> ' +
+        '<button type="button" data-svp="open-import">➕ Apna M3U add karein</button></div>';
+    };
+  }
+
+  function addPlaylistUrl(url, label) {
+    url = String(url || '').trim();
+    if (!/^https?:\/\//i.test(url)) { toast('Sahi http(s) link daalein'); return; }
+    const list = jget('iptv_multi_urls_v1', []);
+    if (list.indexOf(url) < 0) list.push(url);
+    jset('iptv_multi_urls_v1', list);
+    toast('Load ho raha hai: ' + (label || 'playlist') + '…');
+    try { if (typeof window.svRenderUrlRows === 'function') window.svRenderUrlRows(); } catch (e) {}
+    try {
+      const p = loadPlaylists(list, true, false);
+      if (p && p.then) p.then(() => toast('Playlist load ho gayi (' + getChannels().length + ' channels)')).catch(() => toast('Playlist load nahi hui'));
+    } catch (e) { toast('Playlist load nahi hui'); }
+  }
+  function importFile() {
+    closeSheet();
+    const b = $('myChannelsBtn');
+    if (b) { b.click(); setTimeout(() => { const i = $('mcImportBtn'); if (i) i.click(); }, 300); }
+    else toast('My Channels option nahi mila');
+  }
+
+  /* ---------- 2. Broken / dead / duplicate channels ---------- */
+  const broken = new Set(jget('svplus_broken', []));
+  let dead = jget('svplus_dead', {});
+  const DAY = 864e5;
+  const opt = { merge: sget('svplus_merge', '1') === '1', health: sget('svplus_health', '1') === '1' };
+  const isDead = (u) => !!(dead[u] && Date.now() - dead[u] < 7 * DAY);
+  const hiddenUrl = (u) => broken.has(u) || isDead(u);
+  function markBroken() {
+    if (!broken.size && !Object.keys(dead).length) return;
+    getChannels().forEach((c) => { if (hiddenUrl(c.url)) c.svHide = true; });
+  }
+  const groups = new Map();
+  const hdScore = (c) => /\b(hd|fhd|uhd|4k|1080|720)\b/i.test(String(c.name || '')) ? 1 : 0;
+  const dupKey = (c) => { const k = norm(c.name); return k ? k + '|' + String(c.filterLanguage || c.language || '').toLowerCase() : ''; };
+  function collapse(list) {
+    const by = new Map(), order = [];
+    list.forEach((c) => {
+      const k = dupKey(c);
+      if (!k) { order.push(c); return; }
+      let g = by.get(k);
+      if (!g) { g = { items: [] }; by.set(k, g); order.push(g); }
+      g.items.push(c);
+    });
+    const out = [];
+    order.forEach((x) => {
+      if (!x.items) { out.push(x); return; }
+      const g = x.items.slice().sort((a, b) => hdScore(b) - hdScore(a));
+      g.forEach((c) => groups.set(c.url, g));
+      out.push(g[0]);
+    });
+    return out;
+  }
+  const _af = window.applyFilters;
+  if (typeof _af === 'function') {
+    window.applyFilters = function () {
+      markBroken();
+      let r = _af.apply(this, arguments);
+      if (!Array.isArray(r)) return r;
+      if (broken.size || Object.keys(dead).length) r = r.filter((c) => !hiddenUrl(c.url));
+      if (opt.merge) r = collapse(r);
+      return r;
+    };
+  }
+  /* backup-link failover: if a channel fails, try its duplicate sources */
+  const triedFo = new Set();
+  function failover() {
+    if (!opt.merge) return false;
+    const cu = curUrl();
+    const g = groups.get(cu);
+    if (!g || g.length < 2) return false;
+    triedFo.add(cu);
+    const next = g.find((c) => !triedFo.has(c.url) && !hiddenUrl(c.url));
+    if (!next) return false;
+    toast('Backup link try ho raha hai (' + (triedFo.size + 1) + '/' + g.length + ')');
+    try { playChannel(next.name, next.url, next.time || ''); } catch (e) { return false; }
+    return true;
+  }
+  document.addEventListener('playing', (e) => { if (e.target && e.target.id === 'inlineVideo') triedFo.clear(); }, true);
+  function redraw() { try { renderChannels(applyFilters(channels)); } catch (e) {} }
+  function reportBroken(skipNext) {
+    const url = curUrl();
+    if (!url) { toast('Pehle koi channel chalayein'); return; }
+    broken.add(url);
+    jset('svplus_broken', [...broken]);
+    markBroken();
+    redraw();
+    toast('Channel hata diya: ' + curName(), { label: 'Undo', fn: () => { broken.delete(url); jset('svplus_broken', [...broken]); getChannels().forEach((c) => { if (c.url === url) c.svHide = false; }); redraw(); } });
+    if (skipNext !== false && typeof window.playAdjacentChannel === 'function') window.playAdjacentChannel(1);
+  }
+  // "Next channel" button next to Retry when playback fails
+  (function () {
+    const retry = $('inlineRetryBtn');
+    if (!retry || !retry.parentNode) return;
+    const skip = document.createElement('button');
+    skip.id = 'svpSkipBtn';
+    skip.type = 'button';
+    skip.textContent = 'Next ▶';
+    skip.onclick = () => { if (typeof window.playAdjacentChannel === 'function') window.playAdjacentChannel(1); };
+    const rep = document.createElement('button');
+    rep.id = 'svpRepBtn';
+    rep.type = 'button';
+    rep.textContent = '⚠ Report';
+    rep.style.cssText = 'margin-left:8px;background:#fff;color:#a81c2f;padding:10px 18px;border-radius:24px;font-weight:bold;font-size:14px;border:0;cursor:pointer;display:none';
+    rep.onclick = () => reportBroken(true);
+    retry.parentNode.appendChild(skip);
+    retry.parentNode.appendChild(rep);
+    const sync = () => { const on = retry.style.display !== 'none'; if (on && failover()) return; skip.style.display = on ? 'inline-block' : 'none'; rep.style.display = on ? 'inline-block' : 'none'; };
+    new MutationObserver(sync).observe(retry, { attributes: true, attributeFilter: ['style'] });
+    sync();
+  })();
+
+  /* ---------- 3. EPG (XMLTV) ---------- */
+  const EPG = { names: new Map(), prog: new Map(), loaded: false, count: 0 };
+  const norm = (s) => String(s || '').toLowerCase().replace(/&amp;/g, 'and').replace(/\b(hd|fhd|uhd|sd|tv|channel)\b/g, '').replace(/[^a-z0-9]+/g, '');
+  const decode = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  function xmltvTime(s) {
+    const m = String(s || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/);
+    if (!m) return 0;
+    let t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+    if (m[7]) { const sg = m[7][0] === '-' ? -1 : 1; t -= sg * ((+m[7].slice(1, 3)) * 60 + (+m[7].slice(3, 5))) * 60000; }
+    return t;
+  }
+  async function fetchEpgText(url) {
+    const tries = [url, 'https://corsproxy.io/?' + encodeURIComponent(url), 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)];
+    let lastErr;
+    for (const u of tries) {
+      try {
+        const r = await fetch(u, { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        let buf = await r.arrayBuffer();
+        const b = new Uint8Array(buf);
+        if (b[0] === 0x1f && b[1] === 0x8b) {
+          if (typeof DecompressionStream === 'undefined') throw new Error('Is browser mein .gz guide support nahi');
+          const ds = new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip')));
+          buf = await ds.arrayBuffer();
+        }
+        return new TextDecoder('utf-8').decode(buf);
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('fetch failed');
+  }
+  async function loadEpg(url, quiet) {
+    const st = $('svpEpgStatus');
+    const say = (m) => { if (st) st.textContent = m; };
+    say('Guide download ho raha hai…');
+    try {
+      const xml = await fetchEpgText(url);
+      const names = new Map(), prog = new Map();
+      let m;
+      const chRe = /<channel\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/channel>/g;
+      while ((m = chRe.exec(xml))) {
+        const id = decode(m[1]);
+        const dn = /<display-name[^>]*>([\s\S]*?)<\/display-name>/g;
+        let d;
+        while ((d = dn.exec(m[2]))) { const k = norm(decode(d[1])); if (k && !names.has(k)) names.set(k, id); }
+        const idk = norm(id.replace(/\.[a-z]{2,3}$/i, '')); if (idk && !names.has(idk)) names.set(idk, id);
+      }
+      const now = Date.now(), lo = now - 3 * 3600e3, hi = now + 36 * 3600e3;
+      const pRe = /<programme\s+([^>]*)>([\s\S]*?)<\/programme>/g;
+      let n = 0;
+      while ((m = pRe.exec(xml))) {
+        const a = m[1];
+        const s = xmltvTime((a.match(/start="([^"]+)"/) || [])[1]);
+        const e = xmltvTime((a.match(/stop="([^"]+)"/) || [])[1]);
+        if (!s || !e || e < lo || s > hi) continue;
+        const ch = decode((a.match(/channel="([^"]+)"/) || [])[1]);
+        const t = decode((m[2].match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1]);
+        const dsc = decode((m[2].match(/<desc[^>]*>([\s\S]*?)<\/desc>/) || [])[1]);
+        if (!prog.has(ch)) prog.set(ch, []);
+        prog.get(ch).push({ s, e, t, d: dsc.slice(0, 280) });
+        n++;
+      }
+      prog.forEach((arr) => arr.sort((x, y) => x.s - y.s));
+      EPG.names = names; EPG.prog = prog; EPG.loaded = n > 0; EPG.count = n;
+      say(n ? 'Guide ready: ' + prog.size + ' channels, ' + n + ' programmes' : 'Guide mili, par aaj ke programmes nahi mile.');
+      updateEpgLine();
+      if (!quiet) toast(n ? 'TV guide load ho gayi' : 'Guide mein programmes nahi mile');
+    } catch (e) {
+      say('Guide load nahi hui: ' + (e && e.message || e));
+      if (!quiet) toast('Guide load nahi hui');
+    }
+  }
+  function epgFor(name) {
+    if (!EPG.loaded) return null;
+    const k = norm(name);
+    if (!k) return null;
+    let id = EPG.names.get(k);
+    if (!id) { for (const [nk, v] of EPG.names) { if (nk.length >= 4 && (nk === k || (k.length >= 5 && (nk.startsWith(k) || k.startsWith(nk))))) { id = v; break; } } }
+    return id ? (EPG.prog.get(id) || null) : null;
+  }
+  function nowNext(name) {
+    const arr = epgFor(name);
+    if (!arr) return null;
+    const t = Date.now();
+    const i = arr.findIndex((p) => p.s <= t && p.e > t);
+    return { now: i >= 0 ? arr[i] : null, next: arr[i >= 0 ? i + 1 : arr.findIndex((p) => p.s > t)] || null, list: arr };
+  }
+  function updateEpgLine() {
+    const el = $('svpEpgNow');
+    if (!el) return;
+    const nn = nowNext(curName());
+    if (!nn || (!nn.now && !nn.next)) { el.textContent = ''; return; }
+    el.textContent = (nn.now ? '▶ ' + nn.now.t + ' (till ' + hhmm(nn.now.e) + ')' : '') + (nn.next ? (nn.now ? ' · ' : '') + 'Next: ' + nn.next.t + ' ' + hhmm(nn.next.s) : '');
+  }
+
+  /* sniff url-tvg from playlist headers so the guide can be suggested */
+  const _fetch = window.fetch;
+  window.fetch = function (input) {
+    try {
+      const u0 = typeof input === 'string' ? input : (input && input.url) || '';
+      if (!navigator.onLine && /firebaseio\.com|\.supabase\.co|workers\.dev/i.test(u0)) return Promise.reject(new TypeError('offline'));
+    } catch (e) {}
+    const p = _fetch.apply(this, arguments);
+    try {
+      const u = typeof input === 'string' ? input : (input && input.url) || '';
+      if (/\.m3u8?(\?|$)/i.test(u) || /playlist/i.test(u)) {
+        p.then((r) => r.clone().text().then((t) => {
+          const m = t.slice(0, 3000).match(/(?:x-tvg-url|url-tvg)="([^",]+)/i);
+          if (m) sset('svplus_epg_suggest', m[1]);
+        }).catch(() => {})).catch(() => {});
+      }
+    } catch (e) {}
+    return p;
+  };
+
+  /* ---------- 4. Reminders ---------- */
+  let reminders = jget('svplus_reminders', []);
+  const saveRem = () => jset('svplus_reminders', reminders);
+  function addReminder(p, name, url) {
+    if (reminders.some((r) => r.at === p.s && r.url === url)) { toast('Reminder pehle se laga hai'); return; }
+    reminders.push({ id: Date.now() + Math.random(), name, url, title: p.t, at: p.s, fired: false });
+    saveRem();
+    if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (e) {} }
+    toast('Reminder set: ' + p.t + ' @ ' + hhmm(p.s));
+    renderRem();
+  }
+  function checkReminders() {
+    const t = Date.now();
+    let changed = false;
+    reminders.forEach((r) => {
+      if (!r.fired && t >= r.at - 60000) {
+        r.fired = true; changed = true;
+        const msg = r.title + ' — ' + r.name + (t < r.at ? ' 1 min mein shuru' : ' shuru ho gaya');
+        try { if ('Notification' in window && Notification.permission === 'granted') new Notification('SanTv', { body: msg }); } catch (e) {}
+        toast('🔔 ' + msg, { label: 'Watch', fn: () => { try { playChannel(r.name, r.url, ''); } catch (e) {} } }, 15000);
+      }
+    });
+    const before = reminders.length;
+    reminders = reminders.filter((r) => r.at > t - 2 * 3600e3);
+    if (changed || before !== reminders.length) { saveRem(); renderRem(); }
+  }
+  setInterval(checkReminders, 15000);
+
+  /* ---------- 5. Sleep timer ---------- */
+  let sleepEnd = 0, sleepWarned = false;
+  function setSleep(min) {
+    sleepEnd = min ? Date.now() + min * 60000 : 0;
+    sleepWarned = false;
+    toast(min ? 'Sleep timer: ' + min + ' min' : 'Sleep timer band');
+    tickSleep();
+    renderSleep();
+  }
+  function tickSleep() {
+    const b = $('svpSleepBadge');
+    if (!sleepEnd) { if (b) b.classList.remove('on'); return; }
+    const left = sleepEnd - Date.now();
+    if (b) { b.classList.add('on'); b.textContent = '🌙 ' + Math.max(0, Math.ceil(left / 60000)) + 'm'; }
+    if (left <= 60000 && !sleepWarned && left > 0) { sleepWarned = true; toast('1 minute mein TV band hoga', { label: '+15 min', fn: () => setSleep(15) }, 9000); }
+    if (left <= 0) {
+      sleepEnd = 0;
+      try { const v = video(); if (v) v.pause(); } catch (e) {}
+      try { if (typeof stopCurrentPlayback === 'function') stopCurrentPlayback(); } catch (e) {}
+      if (b) b.classList.remove('on');
+      toast('😴 Sleep timer: TV band kar diya');
+      renderSleep();
+    }
+  }
+  setInterval(tickSleep, 5000);
+
+  /* ---------- 6. Audio / subtitles / volume ---------- */
+  function trackLists() {
+    const h = hlsObj(), v = video(), out = { audio: [], subs: [], aCur: -1, sCur: -1, mode: 'none' };
+    if (h && h.audioTracks && h.audioTracks.length > 1) { out.mode = 'hls'; out.audio = h.audioTracks.map((t, i) => t.name || t.lang || ('Audio ' + (i + 1))); out.aCur = h.audioTrack; }
+    if (h && h.subtitleTracks && h.subtitleTracks.length) { out.mode = 'hls'; out.subs = h.subtitleTracks.map((t, i) => t.name || t.lang || ('Sub ' + (i + 1))); out.sCur = h.subtitleTrack; }
+    if (!out.audio.length && v && v.audioTracks && v.audioTracks.length > 1) {
+      out.mode = 'native';
+      for (let i = 0; i < v.audioTracks.length; i++) { const t = v.audioTracks[i]; out.audio.push(t.label || t.language || ('Audio ' + (i + 1))); if (t.enabled) out.aCur = i; }
+    }
+    if (!out.subs.length && v && v.textTracks && v.textTracks.length) {
+      out.mode = out.mode === 'none' ? 'native' : out.mode;
+      for (let i = 0; i < v.textTracks.length; i++) { const t = v.textTracks[i]; if (t.kind === 'subtitles' || t.kind === 'captions') { out.subs.push(t.label || t.language || ('Sub ' + (i + 1))); if (t.mode === 'showing') out.sCur = i; } }
+    }
+    return out;
+  }
+  function renderTracks() {
+    const box = $('svpTracks');
+    if (!box) return;
+    const t = trackLists();
+    if (!t.audio.length && !t.subs.length) { box.innerHTML = '<div class="svp-muted">Is channel mein alag audio ya subtitle track nahi hai.</div>'; return; }
+    let h = '';
+    if (t.audio.length) h += '<div class="svp-row"><label>Audio</label><select id="svpAudioSel">' + t.audio.map((n, i) => '<option value="' + i + '"' + (i === t.aCur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>';
+    if (t.subs.length) h += '<div class="svp-row"><label>Subtitle</label><select id="svpSubSel"><option value="-1">Off</option>' + t.subs.map((n, i) => '<option value="' + i + '"' + (i === t.sCur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>';
+    box.innerHTML = h;
+    const a = $('svpAudioSel'), s = $('svpSubSel');
+    if (a) a.onchange = () => { const i = +a.value, hh = hlsObj(), v = video(); if (hh && hh.audioTracks && hh.audioTracks.length > 1) hh.audioTrack = i; else if (v && v.audioTracks) for (let k = 0; k < v.audioTracks.length; k++) v.audioTracks[k].enabled = (k === i); };
+    if (s) s.onchange = () => {
+      const i = +s.value, hh = hlsObj(), v = video();
+      if (hh && hh.subtitleTracks && hh.subtitleTracks.length) { hh.subtitleDisplay = i >= 0; hh.subtitleTrack = i; }
+      else if (v && v.textTracks) { let n = -1; for (let k = 0; k < v.textTracks.length; k++) { const tt = v.textTracks[k]; if (tt.kind === 'subtitles' || tt.kind === 'captions') { n++; tt.mode = (n === i) ? 'showing' : 'disabled'; } } }
+    };
+  }
+  function setVol(p) {
+    const v = video(); if (!v) return;
+    p = Math.max(0, Math.min(1, p));
+    v.volume = p; v.muted = p === 0;
+    sset('svplus_vol', String(p));
+  }
+  function setDim(p) { p = Math.max(0, Math.min(.7, p)); const d = $('svpDim'); if (d) d.style.opacity = String(p); sset('svplus_dim', String(p)); }
+  const osd = document.createElement('div'); osd.id = 'svpOsd'; document.body.appendChild(osd);
+  let osdT;
+  function showOsd(t) { osd.textContent = t; osd.style.display = 'block'; clearTimeout(osdT); osdT = setTimeout(() => { osd.style.display = 'none'; }, 900); }
+  const dim = document.createElement('div'); dim.id = 'svpDim'; document.body.appendChild(dim);
+  setDim(parseFloat(sget('svplus_dim', '0')) || 0);
+  // swipe up/down in the expanded player: right half = volume, left half = screen dim
+  (function () {
+    const box = $('plVideoBox'); if (!box) return;
+    let st = null;
+    box.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1 || e.target.closest('button,input,.pl-tiles,#quality-modal')) { st = null; return; }
+      const t = e.touches[0];
+      st = { x: t.clientX, y: t.clientY, w: box.clientWidth || window.innerWidth, h: box.clientHeight || window.innerHeight, mode: '', v0: video() ? video().volume : 1, d0: parseFloat(dim.style.opacity) || 0 };
+    }, { passive: true });
+    box.addEventListener('touchmove', (e) => {
+      if (!st) return;
+      const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+      if (!st.mode) { if (Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx) * 1.6) st.mode = st.x > st.w / 2 ? 'vol' : 'dim'; else return; }
+      const delta = -dy / (st.h * .8);
+      if (st.mode === 'vol') { const p = Math.max(0, Math.min(1, st.v0 + delta)); setVol(p); showOsd('🔊 ' + Math.round(p * 100) + '%'); }
+      else { const p = Math.max(0, Math.min(.7, st.d0 - delta)); setDim(p); showOsd('🔆 ' + Math.round((1 - p / .7 * .7) * 100) + '%'); }
+    }, { passive: true });
+    box.addEventListener('touchend', () => { st = null; }, { passive: true });
+  })();
+
+  /* ---------- 7. Cast ---------- */
+  async function castNow() {
+    const v = video(); if (!v) return;
+    try {
+      if (v.webkitShowPlaybackTargetPicker) { v.webkitShowPlaybackTargetPicker(); return; }
+      if (v.remote && v.remote.prompt) { v.disableRemotePlayback = false; await v.remote.prompt(); return; }
+    } catch (e) { if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return; }
+    openSheet('cast');
+    toast('Direct cast is stream par nahi ho paya. Neeche ke options dekhein.');
+  }
+  async function copyUrl() {
+    const u = curUrl();
+    if (!u) { toast('Pehle channel chalayein'); return; }
+    try { await navigator.clipboard.writeText(u); toast('Stream link copy ho gaya (VLC / Kodi mein kholein)'); }
+    catch (e) { window.prompt('Stream link:', u); }
+  }
+
+  /* ---------- 8. Theme ---------- */
+  function applyTheme() {
+    const m = sget('svplus_theme', 'light');
+    const dark = m === 'dark' || (m === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('svp-dark', !!dark);
+    renderTheme();
+  }
+  if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {} }
+
+  /* ---------- 9. Backup / restore ---------- */
+  function exportBackup() {
+    const data = {};
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && !/^svplus_epg_/.test(k)) data[k] = localStorage.getItem(k); } } catch (e) {}
+    const blob = new Blob([JSON.stringify({ app: 'SanTv', version: 1, at: new Date().toISOString(), data }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'SanTv-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Backup file download ho gayi');
+  }
+  function restoreBackup(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const o = JSON.parse(String(rd.result));
+        if (!o || o.app !== 'SanTv' || !o.data || typeof o.data !== 'object') throw new Error('bad');
+        const keys = Object.keys(o.data);
+        if (!confirm(keys.length + ' settings restore karein? Mojooda settings in se badal jayengi.')) return;
+        keys.forEach((k) => { try { localStorage.setItem(k, String(o.data[k])); } catch (e) {} });
+        toast('Restore ho gaya, app reload ho raha hai…');
+        setTimeout(() => location.reload(), 900);
+      } catch (e) { toast('Ye valid SanTv backup file nahi hai'); }
+    };
+    rd.readAsText(file);
+  }
+
+  /* ---------- 10. Offline banner ---------- */
+  const off = document.createElement('div');
+  off.id = 'svpOffline';
+  off.innerHTML = '<span>📡 Internet nahi hai. Channels chalne ke liye connection chahiye.</span><button type="button">Retry</button>';
+  document.body.appendChild(off);
+  const refreshNet = () => off.classList.toggle('on', !navigator.onLine);
+  off.querySelector('button').onclick = () => { refreshNet(); if (navigator.onLine) retryLoad(); else toast('Abhi bhi offline hai'); };
+  function retryLoad() { try { if (!getChannels().length && typeof window.svLoadAllPlaylists === 'function') window.svLoadAllPlaylists(true); const v = video(); if (v && v.paused && curUrl()) v.play().catch(() => {}); } catch (e) {} }
+  window.addEventListener('offline', () => { refreshNet(); redrawEmpty(); });
+  window.addEventListener('online', () => { refreshNet(); toast('Wapas online ✅'); retryLoad(); setTimeout(redrawEmpty, 1500); });
+  function redrawEmpty() { if (!getChannels().length) redraw(); }
+  refreshNet();
+
+  /* ---------- Tools sheet ---------- */
+  const sheet = document.createElement('div');
+  sheet.id = 'svpSheet';
+  sheet.innerHTML = '<div class="svp-panel" role="dialog" aria-label="SanTv Tools"><div class="svp-head"><h3>✦ SanTv Tools</h3><button class="svp-x" type="button" data-svp="close" aria-label="Close">✕</button></div>' +
+    '<details id="svpD_import"><summary>📥 Playlist import</summary><div>' +
+      '<div class="svp-row"><input type="url" id="svpUrl" placeholder="https://…/playlist.m3u"><button class="svp-b pri" data-svp="add-url" type="button">Add &amp; load</button></div>' +
+      '<div class="svp-row">' + Object.keys(SRC).map((k) => '<button class="svp-b" type="button" data-svp="src-' + k + '">' + esc(SRC[k][0]) + '</button>').join('') + '</div>' +
+      '<div class="svp-row"><button class="svp-b" type="button" data-svp="import-file">📁 M3U file se import</button></div>' +
+      '<div class="svp-muted">Free public lists: iptv-org. Link add hone par saved playlists mein judta hai.</div></div></details>' +
+    '<details id="svpD_guide"><summary>📺 TV guide (EPG)</summary><div>' +
+      '<div class="svp-row"><input type="url" id="svpEpgUrl" placeholder="XMLTV link (.xml ya .xml.gz)"><button class="svp-b pri" data-svp="epg-load" type="button">Load</button></div>' +
+      '<div class="svp-row"><button class="svp-b" data-svp="epg-suggest" type="button" id="svpEpgSuggest" style="display:none">Playlist ka guide link use karein</button></div>' +
+      '<div class="svp-muted" id="svpEpgStatus">Guide abhi load nahi hui.</div><div id="svpGuideList" style="margin-top:8px"></div></div></details>' +
+    '<details id="svpD_rem"><summary>🔔 Reminders <span id="svpRemCount"></span></summary><div id="svpRemList"></div></details>' +
+    '<details id="svpD_sleep"><summary>🌙 Sleep timer</summary><div><div class="svp-row" id="svpSleepBtns"></div><div class="svp-muted" id="svpSleepInfo"></div></div></details>' +
+    '<details id="svpD_audio"><summary>🔊 Audio, subtitle, volume</summary><div><div id="svpTracks"></div>' +
+      '<div class="svp-row"><label>Volume</label><input type="range" id="svpVol" min="0" max="100" step="1"><button class="svp-b" type="button" data-svp="mute">Mute</button></div>' +
+      '<div class="svp-row"><label>Screen dim</label><input type="range" id="svpDimR" min="0" max="70" step="1"></div>' +
+      '<div class="svp-muted">Fullscreen mein: screen ke daayen hisse par upar/neeche swipe = volume, baayen par = dim.</div></div></details>' +
+    '<details id="svpD_cast"><summary>📡 Cast / external player</summary><div>' +
+      '<div class="svp-row"><button class="svp-b pri" type="button" data-svp="cast">TV par cast karein</button><button class="svp-b" type="button" data-svp="copy-url">Stream link copy</button></div>' +
+      '<div class="svp-muted">AirPlay (Safari) aur Chromecast kuch streams par chalta hai. Na chale to Chrome menu ⋮ → Cast, save and share → Cast… se tab cast karein, ya link VLC mein kholein.</div></div></details>' +
+    '<details id="svpD_theme"><summary>🎨 Theme</summary><div><div class="svp-row" id="svpThemeBtns"></div></div></details>' +
+    '<details id="svpD_daily"><summary>🔄 Daily refresh (raat 12 baje)</summary><div>' +
+      '<div id="svpDailyInfo"></div>' +
+      '<div class="svp-row"><button class="svp-b" type="button" data-svp="opt-daily" id="svpOptDaily"></button><button class="svp-b pri" type="button" data-svp="daily-now">Abhi refresh (sab devices)</button></div>' +
+      '<div class="svp-muted">Channel list roz raat 12 baje ek hi baar refresh hoti hai aur wohi list sab devices par dikhti hai. Baar baar refresh nahi hota; manual refresh sirf aapke dabane par.</div></div></details>' +
+    '<details id="svpD_voice"><summary>🎤 Voice command</summary><div><div class="svp-row"><button class="svp-b pri" type="button" data-svp="voice">Mic kholein</button></div><div class="svp-muted">Bolein: "agla channel", "pichla", "Aaj Tak lagao", "channel 5", "volume badhao", "mute", "sleep timer 30". Type karke bhi command de sakte hain.</div></div></details>' +
+    '<details id="svpD_mv"><summary>🧩 Multi-view</summary><div><div class="svp-row"><button class="svp-b pri" type="button" data-svp="mv-2">2 channels</button><button class="svp-b pri" type="button" data-svp="mv-4">4 channels</button></div><div class="svp-muted">Ek saath kai channels (cricket + news). Ek time par ek hi channel ki awaaz.</div></div></details>' +
+    '<details id="svpD_health"><summary>🩺 Health check &amp; duplicates <span id="svpDeadCount"></span></summary><div>' +
+      '<div class="svp-row"><button class="svp-b" type="button" data-svp="opt-health" id="svpOptHealth"></button><button class="svp-b" type="button" data-svp="opt-merge" id="svpOptMerge"></button></div>' +
+      '<div class="svp-row"><button class="svp-b" type="button" data-svp="health-run">Abhi check karein</button><button class="svp-b" type="button" data-svp="health-clear">Dead list saaf karein</button></div>' +
+      '<div class="svp-muted" id="svpHcStatus"></div>' +
+      '<div class="svp-muted">Sirf wahi channel hide hote hain jinka link 404/410 deta hai (pakka band). Jo check nahi ho paate wo dikhte rehte hain. Dead channels 7 din baad dobara check hote hain. Duplicate merge: ek naam ke kai links ho to ek dikhta hai, chalne mein fail ho to backup link apne aap lagta hai.</div></div></details>' +
+    '<details id="svpD_report"><summary>⚠ Broken channels <span id="svpBrokenCount"></span></summary><div>' +
+      '<div class="svp-row"><button class="svp-b" type="button" data-svp="report">Ye channel hatayein</button><button class="svp-b" type="button" data-svp="restore-broken">Hataye hue wapas laayein</button></div></div></details>' +
+    '<details id="svpD_backup"><summary>💾 Backup / Restore</summary><div>' +
+      '<div class="svp-row"><button class="svp-b pri" type="button" data-svp="backup">Backup download</button><button class="svp-b" type="button" data-svp="restore">Restore file chunein</button><input type="file" id="svpRestoreFile" accept="application/json,.json" style="display:none"></div>' +
+      '<div class="svp-muted">Favourites, playlists, settings, recent, reminders sab ek JSON file mein.</div></div></details>' +
+    '</div>';
+  document.body.appendChild(sheet);
+
+  function renderSleep() {
+    const b = $('svpSleepBtns'); if (!b) return;
+    b.innerHTML = [0, 15, 30, 45, 60, 90, 120].map((m) => '<button class="svp-b' + ((!m && !sleepEnd) ? ' on' : '') + '" type="button" data-svp="sleep-' + m + '">' + (m ? m + ' min' : 'Off') + '</button>').join('');
+    const i = $('svpSleepInfo'); if (i) i.textContent = sleepEnd ? 'TV ' + hhmm(sleepEnd) + ' par band hoga.' : '';
+  }
+  function renderTheme() {
+    const b = $('svpThemeBtns'); if (!b) return;
+    const m = sget('svplus_theme', 'light');
+    b.innerHTML = [['light', '☀ Light'], ['dark', '🌙 Dark'], ['auto', '⚙ Auto']].map((x) => '<button class="svp-b' + (m === x[0] ? ' on' : '') + '" type="button" data-svp="theme-' + x[0] + '">' + x[1] + '</button>').join('');
+  }
+  function renderRem() {
+    const l = $('svpRemList'), c = $('svpRemCount'); if (!l) return;
+    const up = reminders.filter((r) => !r.fired).sort((a, b) => a.at - b.at);
+    if (c) c.textContent = up.length ? '(' + up.length + ')' : '';
+    l.innerHTML = up.length ? up.map((r) => '<div class="svp-prog"><div class="t">' + hhmm(r.at) + '</div><div class="n"><b>' + esc(r.title) + '</b><span class="svp-muted">' + esc(r.name) + '</span></div><button class="svp-b" type="button" data-svp="rem-del" data-id="' + r.id + '">✕</button></div>').join('') : '<div class="svp-muted" style="padding:0 0 8px">Koi reminder nahi. TV guide mein programme ke saamne 🔔 dabayein.</div>';
+  }
+  function renderGuide() {
+    const box = $('svpGuideList'); if (!box) return;
+    const nn = nowNext(curName());
+    if (!EPG.loaded) { box.innerHTML = ''; return; }
+    if (!nn) { box.innerHTML = '<div class="svp-muted">' + esc(curName() || 'Channel') + ' ke liye guide nahi mili.</div>'; return; }
+    const t = Date.now();
+    const rows = nn.list.filter((p) => p.e > t).slice(0, 10);
+    box.innerHTML = '<b>' + esc(curName()) + '</b>' + rows.map((p, i) => '<div class="svp-prog' + (p.s <= t ? ' now' : '') + '"><div class="t">' + hhmm(p.s) + '</div><div class="n"><b>' + esc(p.t) + '</b>' + (p.d ? '<span class="svp-muted">' + esc(p.d.slice(0, 110)) + '</span>' : '') + '</div>' + (p.s > t ? '<button class="svp-b" type="button" data-svp="rem-add" data-i="' + i + '">🔔</button>' : '') + '</div>').join('');
+    box._rows = rows;
+  }
+  function renderOpts() {
+    const h = $('svpOptHealth'), m = $('svpOptMerge');
+    if (h) { h.textContent = 'Auto health check: ' + (opt.health ? 'ON' : 'OFF'); h.classList.toggle('on', opt.health); }
+    if (m) { m.textContent = 'Duplicate merge: ' + (opt.merge ? 'ON' : 'OFF'); m.classList.toggle('on', opt.merge); }
+    hcStatus();
+  }
+  function renderBroken() { const c = $('svpBrokenCount'); if (c) c.textContent = broken.size ? '(' + broken.size + ')' : ''; }
+  function openSheet(section) {
+    sheet.classList.add('on');
+    renderSleep(); renderTheme(); renderRem(); renderTracks(); renderGuide(); renderBroken(); renderOpts(); renderDaily();
+    const v = video(); const r = $('svpVol'); if (r && v) r.value = Math.round((v.muted ? 0 : v.volume) * 100);
+    const dr = $('svpDimR'); if (dr) dr.value = Math.round((parseFloat(dim.style.opacity) || 0) * 100);
+    const eu = $('svpEpgUrl'); if (eu && !eu.value) eu.value = sget('svplus_epg_url', '');
+    const sg = sget('svplus_epg_suggest', ''); const sb = $('svpEpgSuggest'); if (sb) sb.style.display = (sg && !sget('svplus_epg_url', '')) ? 'inline-block' : 'none';
+    if (section) { sheet.querySelectorAll('details').forEach((d) => { d.open = d.id === 'svpD_' + section; }); }
+  }
+  function closeSheet() { sheet.classList.remove('on'); }
+  window.svOpenTools = openSheet;
+
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+  sheet.addEventListener('input', (e) => {
+    if (e.target.id === 'svpVol') setVol(e.target.value / 100);
+    if (e.target.id === 'svpDimR') setDim(e.target.value / 100);
+  });
+  const rf = $('svpRestoreFile') || sheet.querySelector('#svpRestoreFile');
+  if (rf) rf.addEventListener('change', () => { if (rf.files[0]) restoreBackup(rf.files[0]); rf.value = ''; });
+  sheet.querySelector('#svpD_audio').addEventListener('toggle', renderTracks);
+  sheet.querySelector('#svpD_guide').addEventListener('toggle', renderGuide);
+
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-svp]');
+    if (!t) return;
+    const a = t.getAttribute('data-svp');
+    if (a === 'close') closeSheet();
+    else if (a === 'open-import') openSheet('import');
+    else if (a === 'retry-load') retryLoad();
+    else if (a.indexOf('import-') === 0 && SRC[a.slice(7)]) addPlaylistUrl(SRC[a.slice(7)][1], SRC[a.slice(7)][0]);
+    else if (a.indexOf('src-') === 0) addPlaylistUrl(SRC[a.slice(4)][1], SRC[a.slice(4)][0]);
+    else if (a === 'import-file') importFile();
+    else if (a === 'add-url') addPlaylistUrl($('svpUrl').value);
+    else if (a === 'epg-load') { const u = $('svpEpgUrl').value.trim(); if (!/^https?:\/\//i.test(u)) { toast('Sahi guide link daalein'); return; } sset('svplus_epg_url', u); loadEpg(u).then(renderGuide); }
+    else if (a === 'epg-suggest') { const u = sget('svplus_epg_suggest', ''); $('svpEpgUrl').value = u; sset('svplus_epg_url', u); loadEpg(u).then(renderGuide); }
+    else if (a === 'rem-add') { const rows = $('svpGuideList')._rows || []; const p = rows[+t.getAttribute('data-i')]; if (p) addReminder(p, curName(), curUrl()); }
+    else if (a === 'rem-del') { const id = t.getAttribute('data-id'); reminders = reminders.filter((r) => String(r.id) !== id); saveRem(); renderRem(); }
+    else if (a.indexOf('sleep-') === 0) setSleep(+a.slice(6));
+    else if (a === 'mute') { const v = video(); if (v) { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = .6; const r = $('svpVol'); if (r) r.value = Math.round((v.muted ? 0 : v.volume) * 100); } }
+    else if (a === 'cast') castNow();
+    else if (a === 'copy-url') copyUrl();
+    else if (a.indexOf('theme-') === 0) { sset('svplus_theme', a.slice(6)); applyTheme(); }
+    else if (a === 'report') { closeSheet(); reportBroken(true); }
+    else if (a === 'restore-broken') { broken.clear(); jset('svplus_broken', []); getChannels().forEach((c) => { c.svHide = false; }); redraw(); renderBroken(); toast('Hataye hue channels wapas aa gaye'); }
+    else if (a === 'opt-daily') { sset('svplus_daily', dailyOn() ? '0' : '1'); renderDaily(); if (dailyOn()) ensureDaily('toggle'); }
+    else if (a === 'daily-now') refreshAllNow();
+    else if (a === 'voice') openVoice();
+    else if (a === 'mv-2') openMV(2);
+    else if (a === 'mv-4') openMV(4);
+    else if (a === 'opt-health') { opt.health = !opt.health; sset('svplus_health', opt.health ? '1' : '0'); renderOpts(); if (opt.health) healthRun(false); }
+    else if (a === 'opt-merge') { opt.merge = !opt.merge; sset('svplus_merge', opt.merge ? '1' : '0'); if (!opt.merge) groups.clear(); renderOpts(); redraw(); }
+    else if (a === 'health-run') { healthRun(true); }
+    else if (a === 'health-clear') { dead = {}; jset('svplus_dead', {}); jset('svplus_okc', {}); getChannels().forEach((c) => { if (!broken.has(c.url)) c.svHide = false; }); redraw(); hcStatus(); toast('Dead list saaf ho gayi'); }
+    else if (a === 'backup') exportBackup();
+    else if (a === 'restore') $('svpRestoreFile').click();
+  });
+
+  /* ---------- buttons: player bar + header ---------- */
+  const box = $('inlinePlayerBox');
+  if (box) {
+    const bar = document.createElement('div');
+    bar.id = 'svpBar';
+    bar.innerHTML = '<button type="button" id="svpSleepBadge" class="svp-badge" aria-label="Sleep timer"></button><button type="button" data-svp="bar-sleep" aria-label="Sleep timer" title="Sleep timer">🌙</button><button type="button" data-svp="bar-cast" aria-label="Cast" title="Cast">📡</button><button type="button" data-svp="bar-mic" aria-label="Voice command" title="Voice command">🎤</button><button type="button" data-svp="bar-mv" aria-label="Multi-view" title="Multi-view">🧩</button><button type="button" data-svp="bar-tools" aria-label="Tools" title="Tools">⋯</button>';
+    box.appendChild(bar);
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      e.stopPropagation();
+      const k = b.getAttribute('data-svp-bar');
+      if (k === 'bar-mic') openVoice(); else if (k === 'bar-mv') openMV(); else if (k === 'bar-cast') castNow(); else if (k === 'bar-sleep' || b.id === 'svpSleepBadge') openSheet('sleep'); else openSheet();
+    }, true);
+    // keep the generic data-svp handler from double-firing on bar buttons
+    bar.querySelectorAll('[data-svp]').forEach((b) => b.setAttribute('data-svp-bar', b.getAttribute('data-svp')) || b.removeAttribute('data-svp'));
+  }
+  const hr = document.querySelector('.header-right');
+  if (hr) {
+    const hb = document.createElement('button');
+    hb.type = 'button'; hb.className = 'svp-hdr-btn'; hb.textContent = '✦ Tools';
+    hb.onclick = () => openSheet();
+    hr.insertBefore(hb, hr.firstChild);
+    const vb = document.createElement('button');
+    vb.type = 'button'; vb.className = 'svp-hdr-btn'; vb.textContent = '🎤'; vb.setAttribute('aria-label', 'Voice command');
+    vb.onclick = () => openVoice();
+    hr.insertBefore(vb, hr.firstChild);
+  }
+  const pa = document.querySelector('#player-screen .pl-actions');
+  if (pa) {
+    const pb = document.createElement('button');
+    pb.type = 'button'; pb.className = 'pl-act'; pb.setAttribute('aria-label', 'Tools'); pb.textContent = '⋯';
+    pb.style.cssText = 'font-size:22px;color:#fff';
+    pb.onclick = () => openSheet();
+    pa.insertBefore(pb, pa.firstChild);
+  }
+  const det = document.querySelector('.program-details');
+  if (det) {
+    const ep = document.createElement('p'); ep.id = 'svpEpgNow';
+    const ref = $('inlineChannelTime');
+    if (ref && ref.parentNode === det) ref.insertAdjacentElement('afterend', ep); else det.appendChild(ep);
+  }
+
+  /* ---------- Health check (manifest probe via hls.js) ---------- */
+  const hcStats = { checked: 0, dead: 0, running: false };
+  function probeHls(url) {
+    return new Promise((res) => {
+      const H = window.Hls;
+      if (!H || !H.isSupported || !H.isSupported() || !/\.m3u8?(\?|$)/i.test(url)) { res('skip'); return; }
+      let h, t;
+      const fin = (v) => { clearTimeout(t); try { h && h.destroy(); } catch (e) {} res(v); };
+      t = setTimeout(() => fin('unknown'), 9000);
+      try {
+        h = new H({ autoStartLoad: false, manifestLoadingMaxRetry: 0, manifestLoadingTimeOut: 7000, levelLoadingMaxRetry: 0, enableWorker: false });
+        h.on(H.Events.MANIFEST_PARSED, () => fin('ok'));
+        h.on(H.Events.ERROR, (ev, d) => {
+          if (d && (d.fatal || /manifestLoad/.test(d.details || ''))) {
+            const code = d.response && d.response.code;
+            fin(code === 404 || code === 410 ? 'dead' : 'unknown'); // CORS / network errors stay "unknown": never hidden
+          }
+        });
+        h.loadSource(url);
+      } catch (e) { fin('unknown'); }
+    });
+  }
+  function hcStatus() {
+    const el = $('svpHcStatus');
+    if (el) el.textContent = hcStats.running ? 'Check chal raha hai… ' + hcStats.checked + ' checked, ' + hcStats.dead + ' dead' : (hcStats.checked ? 'Is session mein ' + hcStats.checked + ' check hue, ' + hcStats.dead + ' dead hide kiye.' : 'Abhi koi check nahi hua.');
+    const c = $('svpDeadCount'); if (c) { const n = Object.keys(dead).filter(isDead).length; c.textContent = n ? '(' + n + ')' : ''; }
+  }
+  async function healthRun(force) {
+    if (hcStats.running || (!opt.health && !force) || !navigator.onLine) return;
+    const now = Date.now();
+    const okc = jget('svplus_okc', {});
+    const list = getChannels().filter((c) => c.url && /\.m3u8?(\?|$)/i.test(c.url) && !(okc[c.url] && now - okc[c.url] < 3 * DAY) && !isDead(c.url) && c.url !== curUrl()).slice(0, 400);
+    if (!list.length) { hcStatus(); return; }
+    hcStats.running = true; hcStats.checked = 0; hcStats.dead = 0;
+    let i = 0, pending = 0;
+    const worker = async () => {
+      while (i < list.length && (opt.health || force) && navigator.onLine) {
+        const c = list[i++];
+        const r = await probeHls(c.url);
+        if (r === 'ok') okc[c.url] = Date.now();
+        if (r === 'dead') { dead[c.url] = Date.now(); hcStats.dead++; pending++; }
+        if (r !== 'skip') hcStats.checked++;
+        if (pending >= 10) { pending = 0; jset('svplus_dead', dead); redraw(); }
+        hcStatus();
+        await new Promise((z) => setTimeout(z, 120));
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    const keys = Object.keys(okc);
+    if (keys.length > 3000) keys.sort((a, b) => okc[b] - okc[a]).slice(3000).forEach((k) => delete okc[k]);
+    jset('svplus_okc', okc); jset('svplus_dead', dead);
+    hcStats.running = false;
+    if (hcStats.dead) { markBroken(); redraw(); }
+    hcStatus();
+  }
+  let hcLen = 0;
+  setInterval(() => { const n = getChannels().length; if (n && n !== hcLen) { hcLen = n; setTimeout(() => healthRun(false), 6000); } }, 4000);
+
+  /* ---------- Multi-view ---------- */
+  const mvEl = document.createElement('div');
+  mvEl.id = 'svpMV';
+  mvEl.innerHTML = '<div class="mv-top"><b>🧩 Multi-view</b><span class="mv-hint">Awaaz ke liye screen par tap karein</span><div><button type="button" data-mv="l2">2</button><button type="button" data-mv="l4">4</button><button type="button" data-mv="close">✕</button></div></div><div class="mv-grid" id="svpMVGrid"></div>' +
+    '<div class="mv-pick" id="svpMVPick"><div class="mv-pbox"><input type="text" id="svpMVQ" placeholder="Channel dhoondhein…" autocomplete="off"><div id="svpMVList"></div><button type="button" data-mv="pclose" class="mv-pc">Band karein</button></div></div>';
+  document.body.appendChild(mvEl);
+  const mv = Object.assign({ n: 2, slots: [null, null, null, null], aud: 0, hls: [null, null, null, null], pickFor: -1, wasPlaying: false }, jget('svplus_mv', {}), { hls: [null, null, null, null], pickFor: -1, wasPlaying: false });
+  const saveMv = () => jset('svplus_mv', { n: mv.n, slots: mv.slots, aud: mv.aud });
+  function mvStop(i) { try { if (mv.hls[i]) mv.hls[i].destroy(); } catch (e) {} mv.hls[i] = null; const v = mvEl.querySelector('video[data-i="' + i + '"]'); if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} } }
+  function mvStart(i) {
+    mvStop(i);
+    const s = mv.slots[i], v = mvEl.querySelector('video[data-i="' + i + '"]'), msg = mvEl.querySelector('.mv-msg[data-i="' + i + '"]');
+    if (!v) return;
+    if (msg) msg.textContent = s ? 'Load ho raha hai…' : '';
+    if (!s) return;
+    v.muted = (i !== mv.aud);
+    const fail = () => { if (msg) msg.textContent = '⚠ Chalu nahi hua'; };
+    const ok = () => { if (msg) msg.textContent = ''; };
+    v.onplaying = ok;
+    const H = window.Hls;
+    if (H && H.isSupported && H.isSupported() && /\.m3u8?(\?|$)/i.test(s.url)) {
+      const h = new H({ maxBufferLength: 8, enableWorker: true });
+      mv.hls[i] = h;
+      h.on(H.Events.MANIFEST_PARSED, () => { v.play().catch(() => {}); });
+      h.on(H.Events.ERROR, (e, d) => { if (d && d.fatal) fail(); });
+      h.loadSource(s.url); h.attachMedia(v);
+    } else {
+      v.src = s.url; v.play().catch(() => {}); v.onerror = fail;
+    }
+  }
+  function mvBuild() {
+    const grid = $('svpMVGrid');
+    grid.setAttribute('data-n', mv.n);
+    for (let i = 0; i < 4; i++) mvStop(i);
+    grid.innerHTML = '';
+    for (let i = 0; i < mv.n; i++) {
+      const c = document.createElement('div');
+      c.className = 'mv-cell' + (i === mv.aud ? ' aud' : '');
+      c.setAttribute('data-c', i);
+      c.innerHTML = '<video data-i="' + i + '" playsinline muted></video><div class="mv-bar"><span>' + esc(mv.slots[i] ? mv.slots[i].name : 'Khaali') + '</span><button type="button" data-mv="pick" data-i="' + i + '">＋</button><button type="button" data-mv="clear" data-i="' + i + '">✕</button></div><div class="mv-msg" data-i="' + i + '">' + (mv.slots[i] ? '' : 'Channel chunne ke liye ＋ dabayein') + '</div>';
+      grid.appendChild(c);
+    }
+    mv.slots.forEach((s, i) => { if (i < mv.n && s) mvStart(i); });
+    mvEl.querySelectorAll('[data-mv="l2"],[data-mv="l4"]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-mv') === 'l' + mv.n));
+  }
+  function mvAudio(i) {
+    mv.aud = i; saveMv();
+    mvEl.querySelectorAll('.mv-cell').forEach((c) => c.classList.toggle('aud', +c.getAttribute('data-c') === i));
+    mvEl.querySelectorAll('video').forEach((v) => { v.muted = (+v.getAttribute('data-i') !== i); });
+  }
+  function mvPickList(q) {
+    q = String(q || '').toLowerCase().trim();
+    const out = getChannels().filter((c) => c.url && c.name && !hiddenUrl(c.url) && (!q || String(c.name).toLowerCase().indexOf(q) >= 0)).slice(0, 80);
+    $('svpMVList').innerHTML = out.length ? out.map((c, k) => '<div class="mv-item" data-mv="choose" data-k="' + k + '">' + esc(c.name) + '</div>').join('') : '<div class="mv-item" style="opacity:.6">Koi channel nahi mila</div>';
+    $('svpMVList')._rows = out;
+  }
+  function openMV(n) {
+    closeSheet();
+    if (n) mv.n = n;
+    const v = video();
+    mv.wasPlaying = !!(v && !v.paused);
+    try { if (v) v.pause(); } catch (e) {}
+    if (!mv.slots.some(Boolean) && curUrl()) mv.slots[0] = { name: curName(), url: curUrl() };
+    if (mv.aud >= mv.n) mv.aud = 0;
+    mvEl.classList.add('on');
+    mvBuild();
+  }
+  function closeMV() {
+    for (let i = 0; i < 4; i++) mvStop(i);
+    mvEl.classList.remove('on');
+    $('svpMVPick').classList.remove('on');
+    saveMv();
+    const v = video(); if (v && mv.wasPlaying) v.play().catch(() => {});
+  }
+  window.svOpenMultiView = openMV;
+  mvEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mv]');
+    if (b) {
+      const a = b.getAttribute('data-mv'), i = +b.getAttribute('data-i');
+      if (a === 'close') closeMV();
+      else if (a === 'l2' || a === 'l4') { mv.n = a === 'l2' ? 2 : 4; if (mv.aud >= mv.n) mv.aud = 0; saveMv(); mvBuild(); }
+      else if (a === 'pick') { mv.pickFor = i; $('svpMVQ').value = ''; mvPickList(''); $('svpMVPick').classList.add('on'); }
+      else if (a === 'pclose') $('svpMVPick').classList.remove('on');
+      else if (a === 'clear') { mv.slots[i] = null; saveMv(); mvBuild(); }
+      else if (a === 'choose') { const c = ($('svpMVList')._rows || [])[+b.getAttribute('data-k')]; if (c && mv.pickFor >= 0) { mv.slots[mv.pickFor] = { name: c.name, url: c.url }; mv.aud = mv.pickFor; saveMv(); $('svpMVPick').classList.remove('on'); mvBuild(); } }
+      return;
+    }
+    const cell = e.target.closest('.mv-cell');
+    if (cell) mvAudio(+cell.getAttribute('data-c'));
+  });
+  $('svpMVQ').addEventListener('input', (e) => mvPickList(e.target.value));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mvEl.classList.contains('on')) { if ($('svpMVPick').classList.contains('on')) $('svpMVPick').classList.remove('on'); else closeMV(); } });
+
+  /* ---------- Voice commands (works with typed text too; matching is fully local) ---------- */
+  const DEV = { 'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'n','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'n','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'f','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h','ळ':'l' };
+  const DEVV = { 'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऑ':'o','ऋ':'ri' };
+  const DEVM = { 'ा':'aa','ि':'i','ी':'ee','ु':'u','ू':'oo','े':'e','ै':'ai','ो':'o','ौ':'au','ॉ':'o','ृ':'ri' };
+  const DEVW = { 'टीवी':'tv','टीवि':'tv','चैनल':'channel','चैनेल':'channel','चैनल्स':'channel','न्यूज़':'news','न्यूज':'news','सिनेमा':'cinema','जी':'zee','एबीपी':'abp','एनडीटीवी':'ndtv','आजतक':'aaj tak','आज':'aaj','तक':'tak','सोनी':'sony','स्टार':'star','प्लस':'plus','कलर्स':'colors','कलर':'colors','डिस्कवरी':'discovery','सन':'sun','पिछला':'pichla','पिछले':'pichla','आवाज़':'awaz','आवाज':'awaz','कम':'kam','बढ़ाओ':'badhao','बढ़ा':'badhao','अगला':'agla','अगले':'agla','बदलो':'badlo','चलाओ':'chalao','लगाओ':'lagao','लगा':'laga','म्यूट':'mute','वॉल्यूम':'volume','वोल्यूम':'volume','स्पोर्ट्स':'sports','स्पोर्ट':'sports','मूवीज़':'movies','मूवीज':'movies','मूवी':'movie','गोल्ड':'gold','रिपब्लिक':'republic','भारत':'bharat','इंडिया':'india','नेशनल':'national','ज़ी':'zee','वन':'1','टू':'2','थ्री':'3' };
+  function dev2lat(s) {
+    s = String(s || '').split(/\s+/).map((w) => DEVW[w] || w).join(' ');
+    s = String(s || '').replace(/क़/g, 'q').replace(/ज़/g, 'j').replace(/फ़/g, 'f').replace(/ड़/g, 'r').replace(/ढ़/g, 'rh').replace(/०-९/g, '');
+    const dg = { '०':'0','१':'1','२':'2','३':'3','४':'4','५':'5','६':'6','७':'7','८':'8','९':'9' };
+    let out = '';
+    const chars = Array.from(s);
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i], nx = chars[i + 1];
+      if (DEV[ch]) {
+        out += DEV[ch];
+        if (nx && (DEVM[nx] || nx === '्')) continue;
+        const after = chars[i + 1];
+        const wordEnd = !after || !(DEV[after] || DEVV[after] || DEVM[after]);
+        if (!wordEnd) out += 'a';
+        else if (Array.from(out).length < 3) out += 'a';
+      } else if (DEVM[ch]) out += DEVM[ch];
+      else if (DEVV[ch]) out += DEVV[ch];
+      else if (ch === 'ं' || ch === 'ँ') out += 'n';
+      else if (ch === 'ः') out += 'h';
+      else if (ch === '्' || ch === '़') continue;
+      else if (dg[ch]) out += dg[ch];
+      else out += ch;
+    }
+    return out;
+  }
+  const phonFull = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/aa+/g, 'a').replace(/ee+|ii+/g, 'i').replace(/oo+|uu+/g, 'u').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/z/g, 'j').replace(/x/g, 'ks').replace(/q|ck/g, 'k').replace(/(.)\1+/g, '$1').replace(/y$/, 'i');
+  const phonSkel = (p) => p.charAt(0) + p.slice(1).replace(/[aeiouy]/g, '');
+  function lev(a, b) {
+    const m = a.length, n = b.length;
+    if (!m) return n; if (!n) return m;
+    let prev = new Array(n + 1), cur = new Array(n + 1);
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      const t = prev; prev = cur; cur = t;
+    }
+    return prev[n];
+  }
+  const sim = (a, b) => { if (!a || !b) return 0; return 1 - lev(a, b) / Math.max(a.length, b.length); };
+  const NOISE = /\b(hd|fhd|uhd|sd|tv|channel|live)\b/g;
+  let vIndex = [], vIndexLen = -1, vIndexStamp = 0;
+  function visibleList() { try { const r = applyFilters(channels); if (Array.isArray(r) && r.length) return r; } catch (e) {} return getChannels().filter((c) => !hiddenUrl(c.url)); }
+  function buildIndex() {
+    const list = getChannels().filter((c) => c.url && c.name && !hiddenUrl(c.url));
+    vIndex = list.map((c) => { const base = String(c.name).toLowerCase().replace(NOISE, ' '); const f = phonFull(base); return { c, f, s: phonSkel(f), hd: hdScore(c) }; });
+    vIndexLen = getChannels().length; vIndexStamp = Date.now();
+  }
+  function matchChannels(q) {
+    if (vIndexLen !== getChannels().length || Date.now() - vIndexStamp > 60000) buildIndex();
+    const f = phonFull(String(q).toLowerCase().replace(NOISE, ' ')), s = phonSkel(f);
+    if (!f) return [];
+    const scored = vIndex.map((e) => {
+      let sc = 0.55 * sim(s, e.s) + 0.45 * sim(f, e.f);
+      if (e.f === f) sc = 1;
+      else if (e.f.indexOf(f) >= 0 || f.indexOf(e.f) >= 0) sc = Math.max(sc, 0.82 + 0.15 * Math.min(f.length, e.f.length) / Math.max(f.length, e.f.length));
+      return { c: e.c, sc: sc + e.hd * 0.01 };
+    }).filter((x) => x.sc >= 0.55).sort((a, b) => b.sc - a.sc);
+    const seen = new Set(), out = [];
+    scored.forEach((x) => { const k = norm(x.c.name); if (!seen.has(k)) { seen.add(k); out.push(x); } });
+    return out.slice(0, 5);
+  }
+  const STOP = /\b(play|lagao|laga|lagana|lagado|do|de|dena|chalao|chala|chalana|chalu|dikhao|dikha|dikhana|show|channel|chainal|chanel|chaenal|on|kholo|open|ko|ka|ki|ke|par|pe|per|please|plz|mujhe|mera|hai|the|a|to|jao|jaao|switch|go|watch|dekhna|dekho|sunao|karo|kar|ab|abhi)\b/g;
+  function say(msg, chips) {
+    const st = $('svpVStatus'); if (st) st.textContent = msg;
+    const ch = $('svpVChips'); if (!ch) return;
+    ch.innerHTML = '';
+    (chips || []).forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x.c.name; b.onclick = () => { playVoiceChannel(x.c); }; ch.appendChild(b); });
+  }
+  function playVoiceChannel(c) {
+    try { playChannel(c.name, c.url, c.time || ''); say('▶ ' + c.name); } catch (e) { say('Channel nahi chal paya'); }
+  }
+  function runCommand(raw) {
+    let t = dev2lat(String(raw || '')).toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return false;
+    const has = (re) => re.test(t);
+    const v = video();
+    if (has(/\b(mute|chup|silent|khamosh)\b/) && !has(/\bunmute\b/)) { if (v) v.muted = true; say('🔇 Mute'); return true; }
+    if (has(/\b(unmute|awaz chalu|aawaz chalu|sound on)\b/)) { if (v) { v.muted = false; if (v.volume === 0) v.volume = .6; } say('🔊 Awaaz chalu'); return true; }
+    if (has(/\b(volume|awaz|aawaz|aavaaj|aavaj|avaj|sound)\b/) || has(/\b(louder|softer)\b/)) {
+      if (has(/\b(up|badha|badhao|badhana|zyada|jyada|increase|tez|loud|louder|high|full)\b/)) { setVol((v ? (v.muted ? 0 : v.volume) : .5) + .15); say('🔊 Volume badha'); return true; }
+      if (has(/\b(down|kam|ghata|ghatao|decrease|dheema|dhima|low|softer)\b/)) { setVol((v ? v.volume : .5) - .15); say('🔉 Volume kam'); return true; }
+    }
+    if (has(/\b(full ?screen|poori screen|puri screen|bada karo)\b/)) { if (typeof window.svToggleFs === 'function') window.svToggleFs(); say('⛶ Fullscreen'); return true; }
+    if (has(/\b(multi ?view|multiview)\b/)) { openMV(has(/\b(4|char|four)\b/) ? 4 : 2); closeVoice(); return true; }
+    const sl = t.match(/\b(sleep|timer|so jao|sone)\b.*?(\d{1,3})/);
+    if (sl) { setSleep(Math.min(240, +sl[2])); say('🌙 Sleep timer ' + sl[2] + ' min'); return true; }
+    if (has(/\b(sleep|timer)\b.*\b(band|off|cancel|hatao)\b/)) { setSleep(0); say('Sleep timer band'); return true; }
+    if (has(/\b(pause|ruko|ruk|roko|stop|thehro)\b/) && !has(/\b(channel|chainal)\b.*\b(lagao|laga|play)\b/)) { if (v) v.pause(); say('⏸ Pause'); return true; }
+    if (has(/^(resume|play|chalu|shuru|continue|chalao)$/)) { if (v) v.play().catch(() => {}); say('▶ Play'); return true; }
+    const nt = t.match(/\b(?:channel|chainal|number|nambar|no)\s*(\d{1,4})\b/) || t.match(/^(\d{1,4})$/);
+    if (nt) { const list = visibleList(), c = list[+nt[1] - 1]; if (c) { playVoiceChannel(c); return true; } say('Channel number ' + nt[1] + ' nahi hai'); return true; }
+    if (has(/\b(next|agla|agle|aage|forward|badlo|badal|badalo|change)\b/) && !t.replace(STOP, ' ').replace(/\b(next|agla|agle|aage|forward|badlo|badal|badalo|change)\b/g, ' ').trim()) {
+      if (typeof window.playAdjacentChannel === 'function') window.playAdjacentChannel(1); say('⏭ Agla channel'); return true;
+    }
+    if (has(/\b(previous|prev|pichla|pichle|pichhala|pichhla|pichhle|peeche|piche|wapas|vapas|back)\b/) && !t.replace(STOP, ' ').replace(/\b(previous|prev|pichla|pichle|pichhala|pichhla|pichhle|peeche|piche|wapas|vapas|back)\b/g, ' ').trim()) {
+      if (typeof window.playAdjacentChannel === 'function') window.playAdjacentChannel(-1); say('⏮ Pichla channel'); return true;
+    }
+    const q = t.replace(STOP, ' ').replace(/\s+/g, ' ').trim();
+    if (!q) return false;
+    const m = matchChannels(q);
+    if (!m.length) { say('Samajh nahi aaya: "' + q + '"'); return false; }
+    playVoiceChannel(m[0].c);
+    if (m.length > 1 && m[0].sc < 0.95) say('▶ ' + m[0].c.name + ' (ya ye?)', m.slice(1, 4));
+    return true;
+  }
+  window.svVoiceCommand = runCommand;
+
+  /* panel */
+  const vp = document.createElement('div');
+  vp.id = 'svpVoice';
+  vp.innerHTML = '<div class="vp-row"><b>🎤 Voice command</b><select id="svpVLang"><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English (India)</option></select><button type="button" data-vc="close" class="vp-x">✕</button></div>' +
+    '<div id="svpVStatus" class="vp-status">Mic dabayein aur bolein: "agla channel", "Aaj Tak lagao", "volume badhao"…</div><div id="svpVChips" class="vp-chips"></div>' +
+    '<div class="vp-row"><button type="button" data-vc="mic" id="svpVMic" class="vp-mic">🎤</button><input type="text" id="svpVText" placeholder="Ya yahan type karein (offline bhi chalta hai)" autocomplete="off"><button type="button" data-vc="go" class="vp-go">Go</button></div>' +
+    '<label class="vp-chk"><input type="checkbox" id="svpVCont"> Hands-free (mic khula rahe)</label>';
+  document.body.appendChild(vp);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false;
+  const vlang = $('svpVLang'); vlang.value = sget('svplus_vlang', 'hi-IN');
+  vlang.onchange = () => { sset('svplus_vlang', vlang.value); if (listening) { stopListen(); setTimeout(startListen, 200); } };
+  function setMic(on) { listening = on; const m = $('svpVMic'); if (m) m.classList.toggle('on', on); }
+  function stopListen() { try { if (rec) { rec.onend = null; rec.abort(); } } catch (e) {} rec = null; setMic(false); }
+  function startListen() {
+    if (!SR) { say('Is browser mein bolkar command nahi chalta. Neeche type karein.'); return; }
+    stopListen();
+    try {
+      rec = new SR();
+      rec.lang = vlang.value; rec.interimResults = true; rec.maxAlternatives = 3; rec.continuous = false;
+      if (!navigator.onLine && 'processLocally' in rec) { try { rec.processLocally = true; } catch (e) {} }
+      rec.onresult = (e) => {
+        const res = e.results[e.results.length - 1];
+        const top = res[0].transcript;
+        $('svpVText').value = top;
+        if (!res.isFinal) { say('🎧 ' + top); return; }
+        let done = false;
+        for (let k = 0; k < res.length && !done; k++) done = runCommand(res[k].transcript);
+        if (!done) say('Samajh nahi aaya: "' + top + '"');
+      };
+      rec.onerror = (e) => {
+        const er = e && e.error;
+        if (er === 'not-allowed' || er === 'service-not-allowed') say('Mic ki permission chahiye. Browser mein allow karein.');
+        else if (er === 'network' || er === 'language-not-supported') say('Offline / is language mein bolna is device par supported nahi. Neeche type karke command dein.');
+        else if (er === 'no-speech') say('Kuch sunai nahi diya, dobara bolein.');
+        else if (er !== 'aborted') say('Voice error: ' + er);
+        if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'network' || er === 'language-not-supported') { $('svpVCont').checked = false; setMic(false); }
+      };
+      rec.onend = () => { setMic(false); if ($('svpVCont').checked && vp.classList.contains('on') && navigator.onLine !== undefined) setTimeout(startListen, 250); };
+      rec.start(); setMic(true); say('🎧 Sun raha hoon…');
+    } catch (e) { setMic(false); say('Mic start nahi hua. Neeche type karein.'); }
+  }
+  function openVoice(auto) { closeSheetQuiet(); vp.classList.add('on'); if (!SR) say('Is browser mein bolkar command nahi chalta. Neeche type karein.'); else if (auto !== false) startListen(); }
+  function closeVoice() { stopListen(); vp.classList.remove('on'); }
+  function closeSheetQuiet() { try { closeSheet(); } catch (e) {} }
+  window.svOpenVoice = openVoice;
+  vp.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-vc]'); if (!b) return;
+    const a = b.getAttribute('data-vc');
+    if (a === 'close') closeVoice();
+    else if (a === 'mic') { if (listening) stopListen(); else startListen(); }
+    else if (a === 'go') { const t = $('svpVText').value; if (!runCommand(t)) { /* message already shown */ } }
+  });
+  $('svpVText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { runCommand(e.target.value); } e.stopPropagation(); });
+  $('svpVText').addEventListener('keyup', (e) => e.stopPropagation());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vp.classList.contains('on')) closeVoice(); });
+
+  /* ---------- Daily refresh at 12:00 AM IST, one shared list for every device ---------- */
+  const IST = 19800000;
+  const dayKey = (t) => new Date((t || Date.now()) + IST).toISOString().slice(0, 10);
+  const nextMidnightMs = () => { const n = Date.now() + IST; const d = new Date(n); d.setUTCHours(24, 0, 0, 0); return d.getTime() - IST; };
+  window.__svpNextMidnightMs = nextMidnightMs;
+  const DEVID = (function () { let d = sget('svplus_dev', ''); if (!d) { d = Math.random().toString(36).slice(2, 10); sset('svplus_dev', d); } return d; })();
+  const dailyOn = () => sget('svplus_daily', '1') === '1';
+  const lsRaw = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  function syncCfg() {
+    const a = lsRaw('santv_sync_provider');
+    if (a === 'none') return null;
+    let p = a;
+    if (p !== 'supabase' && p !== 'firebase' && p !== 'cloudflare') p = (lsRaw('santv_supabase_url') && lsRaw('santv_supabase_anon_key')) ? 'supabase' : 'firebase';
+    if (p === 'firebase') return { p, u: (lsRaw('santv_firebase_url') || 'https://sanzone-c5955-default-rtdb.firebaseio.com').trim().replace(/\/+$/, '') };
+    if (p === 'supabase') { const u = lsRaw('santv_supabase_url').trim().replace(/\/+$/, ''), k = lsRaw('santv_supabase_anon_key').trim(); return (u && k) ? { p, u, k } : null; }
+    return { p: 'cloudflare', u: '', unsupported: true };
+  }
+  async function remoteRead(name) {
+    const c = syncCfg();
+    if (!c || c.unsupported) throw new Error('no sync');
+    if (c.p === 'firebase') {
+      const r = await fetch(c.u + '/santv_live_sync/' + name + '.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      return (j && j.payload) || null;
+    }
+    const r = await fetch(c.u + '/rest/v1/santv_live_sync?id=eq.' + name + '&select=payload', { headers: { apikey: c.k, Authorization: 'Bearer ' + c.k }, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const a = await r.json();
+    return (a[0] && a[0].payload) || null;
+  }
+  async function remoteWrite(name, payload) {
+    const c = syncCfg();
+    if (!c || c.unsupported) throw new Error('no sync');
+    if (c.p === 'firebase') {
+      const r = await fetch(c.u + '/santv_live_sync/' + name + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payload, updated_at: new Date().toISOString() }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return;
+    }
+    const r = await fetch(c.u + '/rest/v1/santv_live_sync?on_conflict=id', { method: 'POST', headers: { apikey: c.k, Authorization: 'Bearer ' + c.k, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: name, payload, updated_at: new Date().toISOString() }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+  }
+  async function packList(list) {
+    const json = JSON.stringify(list);
+    if (typeof CompressionStream === 'undefined') return { enc: 'json', data: json };
+    const buf = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return { enc: 'gz64', data: btoa(bin) };
+  }
+  async function unpackList(o) {
+    if (!o || !o.data) throw new Error('empty');
+    if (o.enc === 'json') return JSON.parse(o.data);
+    if (typeof DecompressionStream === 'undefined') throw new Error('gzip unsupported');
+    const bin = atob(o.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  const slimChannels = () => getChannels().filter((c) => c && !c.svMine).map((c) => { const o = {}; for (const k in c) { if (k.indexOf('sv') === 0 && k !== 'svSrc') continue; o[k] = c[k]; } return o; });
+  function markFresh(day, stamp, src) { sset('svplus_ch_day', day); sset('svplus_ch_stamp', String(stamp || 0)); sset('svplus_ch_at', String(Date.now())); sset('svplus_ch_src', src || 'own'); }
+  async function adoptRemote(meta) {
+    const full = await remoteRead('channels');
+    const list = await unpackList(full);
+    if (!Array.isArray(list) || !list.length) throw new Error('bad list');
+    channels = withMine(list);
+    buildAutoFilters(channels);
+    playlistState = 'ready';
+    try { saveChannelsToCache(channels, (getSavedUrls()[0] || lsRaw('iptv_m3u_url') || '')); } catch (e) {}
+    renderChannels(applyFilters(channels));
+    try { updateCacheInfo(); } catch (e) {}
+    markFresh(meta.day, meta.stamp, 'adopted');
+    toast('📺 Aaj ki channel list update (' + channels.length + ' channels)');
+  }
+  async function publishList(force) {
+    const c = syncCfg();
+    if (!c || c.unsupported) return false;
+    const day = dayKey();
+    let meta = null;
+    try { meta = await remoteRead('channels_meta'); } catch (e) { return false; }
+    if (!force && meta && meta.day >= day && meta.device !== DEVID) { try { await adoptRemote(meta); } catch (e) {} return false; }
+    const list = slimChannels();
+    if (!list.length) return false;
+    const stamp = Date.now();
+    try {
+      await remoteWrite('channels', await packList(list));
+      await remoteWrite('channels_meta', { day, stamp, device: DEVID, count: list.length, at: new Date().toISOString() });
+      markFresh(day, stamp, 'own');
+      return true;
+    } catch (e) { return false; }
+  }
+  // every successful playlist load (manual Refresh, first load, or daily) marks today as done and shares the result
+  const _lp = window.loadPlaylists;
+  if (typeof _lp === 'function') {
+    window.loadPlaylists = async function (urls, save, silent) {
+      const before = lsRaw('iptv_cache_timestamp');
+      const r = await _lp.apply(this, arguments);
+      try {
+        if (save !== false && lsRaw('iptv_cache_timestamp') !== before && getChannels().length) {
+          markFresh(dayKey(), 0, 'own');
+          publishList(!silent).then(() => renderDaily()).catch(() => {});
+        }
+      } catch (e) {}
+      return r;
+    };
+  }
+  let dBusy = false, lastTry = 0, lastMetaCheck = 0;
+  async function ensureDaily(why) {
+    if (dBusy || !dailyOn() || !navigator.onLine) return;
+    try { if (typeof plLoading !== 'undefined' && plLoading) return; } catch (e) {}
+    dBusy = true;
+    try {
+      const today = dayKey(), have = sget('svplus_ch_day', ''), myStamp = +sget('svplus_ch_stamp', '0') || 0;
+      const c = syncCfg();
+      let meta = null, metaOk = false;
+      if (c && !c.unsupported) { try { meta = await remoteRead('channels_meta'); metaOk = true; lastMetaCheck = Date.now(); } catch (e) {} }
+      if (meta && meta.day === today && meta.device !== DEVID && (have !== today || meta.stamp > myStamp)) {
+        try { await adoptRemote(meta); return; } catch (e) {}
+      }
+      if (have === today) {
+        // we are fresh; seed the shared list if nobody has published today yet
+        if (metaOk && (!meta || meta.day < today) && getChannels().length) await publishList(true);
+        return;
+      }
+      if (!getSavedUrls().length) return;
+      if (Date.now() - lastTry < 20 * 60000) return;
+      lastTry = Date.now();
+      await window.loadPlaylists(getSavedUrls(), true, true); // wrapper marks the day and publishes
+    } catch (e) {} finally { dBusy = false; renderDaily(); }
+  }
+  window.svEnsureDaily = ensureDaily;
+  async function refreshAllNow() {
+    if (!navigator.onLine) { toast('Internet nahi hai'); return; }
+    if (!getSavedUrls().length) { toast('Pehle playlist add karein'); return; }
+    toast('Refresh ho raha hai…');
+    await window.loadPlaylists(getSavedUrls(), true, false);
+    setTimeout(renderDaily, 1500);
+  }
+  let midT = null;
+  function scheduleMidnight() {
+    clearTimeout(midT);
+    const wait = Math.max(1000, nextMidnightMs() - Date.now()) + Math.floor(Math.random() * 480000); // random 0-8 min so one device goes first, others adopt
+    midT = setTimeout(() => { ensureDaily('midnight'); scheduleMidnight(); }, Math.min(wait, 2147000000));
+    renderDaily();
+  }
+  function renderDaily() {
+    const box = $('svpDailyInfo'); if (!box) return;
+    const c = syncCfg();
+    const at = +sget('svplus_ch_at', '0'), src = sget('svplus_ch_src', '');
+    const nm = new Date(nextMidnightMs());
+    const lines = [];
+    lines.push('Aakhri update: ' + (at ? new Date(at).toLocaleString() + (src === 'adopted' ? ' (dusre device se aayi list)' : ' (is device ne refresh kiya)') : 'abhi tak nahi'));
+    lines.push('Agla auto refresh: ' + nm.toLocaleString() + ' (raat 12 baje IST ke baad)');
+    lines.push(!c ? 'Sync band hai: list sirf is device par update hogi.' : c.unsupported ? 'Cloudflare sync mein channel list share nahi hoti. Firebase ya Supabase chunein; tab tak har device apne aap refresh karega.' : 'Sync: ' + (c.p === 'firebase' ? 'Firebase' : 'Supabase') + ' ✓ (ek device refresh kare to baaki seedha wohi list lete hain)');
+    box.innerHTML = lines.map((l) => '<div class="svp-muted">' + esc(l) + '</div>').join('');
+    const t = $('svpOptDaily'); if (t) { t.textContent = 'Daily auto refresh: ' + (dailyOn() ? 'ON' : 'OFF'); t.classList.toggle('on', dailyOn()); }
+  }
+  window.addEventListener('online', () => setTimeout(() => ensureDaily('online'), 1500));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => ensureDaily('visible'), 800); });
+  window.addEventListener('focus', () => setTimeout(() => ensureDaily('focus'), 800));
+  setInterval(() => { if (!document.hidden && Date.now() - lastMetaCheck > 10 * 60000) ensureDaily('tick'); }, 60000);
+  setTimeout(() => ensureDaily('boot'), 3500);
+  scheduleMidnight();
+
+  /* ---------- Logo visibility: white/very light logos get a dark tile; others keep the light tile ---------- */
+  const logoCache = new Map();
+  const TILE = '.channel-logo-box, .channel-logo-small, .program-thumb, .channel-circle-logo';
+  function applyLogoVerdict(img, light) {
+    const tile = img.closest(TILE);
+    if (tile) tile.classList.toggle('svp-lt', !!light);
+  }
+  function analyzeLogo(img) {
+    const src = img.currentSrc || img.src;
+    if (!src || img.dataset.svpL === src) return;
+    img.dataset.svpL = src;
+    if (logoCache.has(src)) { applyLogoVerdict(img, logoCache.get(src)); return; }
+    const probe = new Image();
+    probe.crossOrigin = 'anonymous';
+    probe.onload = () => {
+      try {
+        const S = 32, cv = document.createElement('canvas');
+        cv.width = cv.height = S;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(probe, 0, 0, S, S);
+        const d = cx.getImageData(0, 0, S, S).data;
+        let n = 0, lum = 0, light = 0, transparent = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 40) { transparent++; continue; }
+          const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+          n++; lum += l; if (l > 0.85) light++;
+        }
+        const total = S * S;
+        // mostly-light pixels that sit on transparency => white logo that vanishes on a light tile
+        const verdict = n > 12 && (lum / n) > 0.8 && (light / n) > 0.7 && (transparent / total) > 0.2;
+        logoCache.set(src, verdict);
+        applyLogoVerdict(img, verdict);
+      } catch (e) { logoCache.set(src, false); }
+    };
+    probe.onerror = () => { logoCache.set(src, false); const t = img.closest(TILE); if (t) t.classList.add('svp-nc'); };
+    probe.src = src;
+  }
+  function scanLogos(root) {
+    (root || document).querySelectorAll(TILE.split(',').map((s) => s.trim() + ' img').join(',')).forEach((im) => {
+      if (im.complete && im.naturalWidth) analyzeLogo(im);
+    });
+  }
+  document.addEventListener('load', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest && t.closest(TILE)) analyzeLogo(t); }, true);
+  let scanT = null;
+  new MutationObserver(() => { clearTimeout(scanT); scanT = setTimeout(() => scanLogos(), 250); }).observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => scanLogos(), 1500);
+
+  /* ---------- boot ---------- */
+  // preload hls.js after first paint (it used to block the page head)
+  window.addEventListener('load', () => setTimeout(() => { try { if (typeof ensureHls === 'function') ensureHls(); } catch (e) {} }, 400), { once: true });
+  const vv = parseFloat(sget('svplus_vol', ''));
+  if (!isNaN(vv) && video()) { try { video().volume = Math.max(0, Math.min(1, vv)); } catch (e) {} }
+  applyTheme();
+  let lastName = '';
+  setInterval(() => { const n = curName(); if (n !== lastName) { lastName = n; if (sheet.classList.contains('on')) { renderGuide(); renderTracks(); } } updateEpgLine(); }, 5000);
+  const eu = sget('svplus_epg_url', '');
+  if (eu) setTimeout(() => loadEpg(eu, true), 4000);
+  setTimeout(checkReminders, 3000);
+  setTimeout(() => { if (!getChannels().length) redraw(); }, 2500);
+})();
+
 </script>
 </body>
 </html>
